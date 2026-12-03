@@ -30,6 +30,11 @@ export function MinPeriode({ boot }: { boot: Boot }) {
       api.proxyEmployees().then(setEmployees).catch(() => {});
     }
   }, [isLeader]);
+  /** Medarbejdere med kun projekttimer: resten af dagen fordeles ikke, så der advares ikke om manglende fordeling. */
+  const [projectOnlyIds, setProjectOnlyIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    api.projectHoursOnlyIds().then(setProjectOnlyIds).catch(() => {});
+  }, []);
   const [saldo, setSaldo] = useState<{ start: number; kontrol: number; tilskrevet: number } | null>(null);
   /** Normugens dagsfordelinger for den valgte medarbejder (dagsnormen følger dem, når ugesummen passer). */
   const [splits, setSplits] = useState<NormSplit[]>([]);
@@ -63,6 +68,7 @@ export function MinPeriode({ boot }: { boot: Boot }) {
   const who = isSelf ? "Du" : selected?.name || "Medarbejderen";
   /** Enkel visning (uden opgavestyring, fx Topas Travel): ingen fordeling på projekter, så kolonnen "Fordelt" udelades. */
   const simple = !hasTaskTracking(isSelf ? me : selected);
+  const projectOnly = empId != null && projectOnlyIds.has(empId);
   /** Kolonnen "Vagttelefon": for afdelinger med vagttelefon, eller når perioden har vagttelefon-timer. */
   const showOncall = hasOncall(isSelf ? me?.department : selected?.department) || data.entries.some(e => oncallHours(e) > 0);
   const rows: Row[] = [];
@@ -85,7 +91,7 @@ export function MinPeriode({ boot }: { boot: Boot }) {
     const oncall = oncallHours(entry);
     sumOncall += oncall;
     // Dagen er ikke fuldt fordelt på projekter.
-    const mismatch = work != null && entry?.location && Math.abs(allocated - work) > 0.01;
+    const mismatch = !projectOnly && work != null && entry?.location && Math.abs(allocated - work) > 0.01;
     if (work != null && entry != null && entry.location) {
       sumWork += work;
       sumAllocated += allocated;
@@ -172,7 +178,7 @@ export function MinPeriode({ boot }: { boot: Boot }) {
       ud: "",
       arb: fmtNum(sumWork),
       vagt: fmtNum(sumOncall),
-      ford: fmtNum(sumAllocated) + (Math.abs(sumAllocated - sumWork) > 0.01 ? " ⚠" : ""),
+      ford: fmtNum(sumAllocated) + (!projectOnly && Math.abs(sumAllocated - sumWork) > 0.01 ? " ⚠" : ""),
       ktrl: (sumControl >= 0 ? "+" : "") + fmtNum(sumControl),
       note: ""
     }} extraFooter={[{
@@ -187,7 +193,7 @@ export function MinPeriode({ boot }: { boot: Boot }) {
       ford: "",
       ktrl: <span className="saldo">{saldo ? fmtSigned(saldo.start + saldo.kontrol + saldo.tilskrevet) : "…"}</span>,
       note: ""
-    }]} />{!simple && Math.abs(sumAllocated - sumWork) > 0.01 && <p className="warn small">⚠ {who} har fordelt {fmtNum(sumAllocated)} af {fmtNum(sumWork)} arbejdstimer på projekter — {isSelf ? "gå til Min tid og fordel resten" : "resten skal fordeles"} på dagene markeret med ⚠.</p>}{!simple && data.comp_sums.length > 0 && <Fragment><h3>{isSelf ? "Mine" : `${selected?.name || "Medarbejderens"}s`} timer pr. projekt/selskab</h3><DataTable cols={[{
+    }]} />{!simple && !projectOnly && Math.abs(sumAllocated - sumWork) > 0.01 && <p className="warn small">⚠ {who} har fordelt {fmtNum(sumAllocated)} af {fmtNum(sumWork)} arbejdstimer på projekter — {isSelf ? "gå til Min tid og fordel resten" : "resten skal fordeles"} på dagene markeret med ⚠.</p>}{!simple && data.comp_sums.length > 0 && <Fragment><h3>{isSelf ? "Mine" : `${selected?.name || "Medarbejderens"}s`} timer pr. projekt/selskab</h3><DataTable cols={[{
         key: "comp",
         label: "Projekt/selskab"
       }, {

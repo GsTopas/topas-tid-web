@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEPARTMENTS, defaultTaskTracking, hasTaskTracking, isSimpleDepartment } from "./departments";
+import { DEPARTMENTS, defaultTaskTracking, hasTaskTracking, isProjectHoursOnly, isSimpleDepartment } from "./departments";
 
 describe("isSimpleDepartment", () => {
   it("Topas Travel har enkel visning", () => {
@@ -25,5 +25,17 @@ describe("hasTaskTracking", () => {
     expect(hasTaskTracking({ department: "Marketing", task_tracking: null })).toBe(true);
     expect(defaultTaskTracking("Topas Travel")).toBe(false);
     expect(defaultTaskTracking("IT")).toBe(true);
+  });
+});
+
+describe("isProjectHoursOnly", () => {
+  it("kun projekter = kun projekttimer", () => {
+    expect(isProjectHoursOnly(["projekt"])).toBe(true);
+    expect(isProjectHoursOnly(["projekt", "projekt"])).toBe(true);
+  });
+  it("selskaber eller ingen adgange (= alle) er ikke", () => {
+    expect(isProjectHoursOnly([])).toBe(false);
+    expect(isProjectHoursOnly(["projekt", "selskab"])).toBe(false);
+    expect(isProjectHoursOnly(["selskab"])).toBe(false);
   });
 });

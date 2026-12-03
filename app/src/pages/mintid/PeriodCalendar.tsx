@@ -5,7 +5,7 @@ import type { DayStatusMap } from "./types";
  * Statusikon for en dag i kalenderen:
  * arbejdsdag: fuldt fordelt → 🟢, ellers 🟠 (også med delvist fravær, ligesom ✓/~ i Afdelings overblik);
  * arbejdsdag uden arbejdstimer men med fravær og hel fraværsdag → fraværsikon; manglende arbejdsdag til og med i dag → 🔴.
- * Med enkel visning (`simple`, ingen fordeling) er en arbejdsdag med timer 🟢.
+ * Når dagen ikke skal fordeles helt (`simple`: enkel visning eller kun projekttimer) er en arbejdsdag med timer 🟢.
  * En dag uden arbejde og fravær, men med vagttelefon-timer ("Ingen" + vagttelefon), er 📞.
  */
 export function dayStatusIcon(date: string, dayStatus: DayStatusMap, isOff: boolean, today: string, simple = false): string {

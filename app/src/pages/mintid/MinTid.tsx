@@ -3,7 +3,7 @@ import { api, type Boot, type Period, type SessionEmployee } from "../../lib/api
 import { addDays, approvedByText, fmtDate, fmtNum, parseNum, weekdayIdx } from "../../lib/format";
 import { PeriodSelect } from "../../components/PeriodPicker";
 import { confirmDiscard } from "../settings/shared";
-import { hasOncall, hasTaskTracking } from "../../lib/departments";
+import { hasOncall, hasTaskTracking, isProjectHoursOnly } from "../../lib/departments";
 import { ABSENCE_TYPES, absenceChoiceFor, absenceCodeFor, FLEXFRI, FREE_TEXT_TYPES, toDbDayType, WEEKDAYS_LONG, WORK_DAY_TYPES } from "./constants";
 import { DayForm, type FormTotals } from "./DayForm";
 import { NormUge } from "./NormUge";
@@ -45,6 +45,10 @@ export function MinTid({ mt, period, boot, setBoot, emp, periods, flash }: Props
   const done = total > 0 && Math.abs(remaining) <= 0.01;
   /** Dagsformularen viser valgmulighederne for den, der registreres for (ikke lederens egne). */
   const formBoot: Boot | null = mt.options ? { ...boot, companies: mt.options.companies, task_options: mt.options.task_options, company_kinds: mt.options.company_kinds, task_kinds: mt.options.task_kinds } : null;
+  /** Kun projekttimer (fx Peter Knudsen på Nezasa): resten af dagen fordeles ikke, så en dag med timer er 🟢 og "Gem dagen" advarer ikke om manglende fordeling. */
+  const projectOnly = !simple && !!mt.options && isProjectHoursOnly(mt.options.companies.map(c => mt.options!.company_kinds[c.id]));
+  /** Skal hele dagen fordeles? Ikke ved enkel visning eller kun projekttimer. */
+  const mustAllocate = !simple && !projectOnly;
   const taskRequired = !simple && !!formBoot && formBoot.task_options.length > 0 && mt.empDepartment !== "Hotel & Administration";
   const missingTask = (line: AllocLine): boolean => !!(taskRequired && line.company_id && (parseNum(line.hours) || 0) > 0 && !line.task_type);
   /** En linje med timer men uden virksomhed/projekt ville ellers blive droppet stille ved gem (timerne forsvinder). */
@@ -176,7 +180,7 @@ export function MinTid({ mt, period, boot, setBoot, emp, periods, flash }: Props
       mt.markSaved();
       if (auto) {
         flash(`✓ Linjen er gemt (${fmtNum(allocated)} af ${fmtNum(total)} t fordelt)`);
-      } else if (isWorkDay && !simple && Math.abs(remaining) > 0.01) {
+      } else if (isWorkDay && mustAllocate && Math.abs(remaining) > 0.01) {
         flash(`⚠️ Gemt — men kun ${fmtNum(allocated)} af ${fmtNum(total)} t er fordelt`);
       } else {
         flash(`${fmtDate(selectedDate)} gemt ✓`);
@@ -192,7 +196,7 @@ export function MinTid({ mt, period, boot, setBoot, emp, periods, flash }: Props
 
   const saveDay = async () => {
     const map = await persistDay();
-    if (map && !(isWorkDay && !simple && Math.abs(remaining) > 0.01)) {
+    if (map && !(isWorkDay && mustAllocate && Math.abs(remaining) > 0.01)) {
       // Hop videre til næste arbejdsdag (til og med i dag) uden registrering.
       // NOTE(recovery): her tjekkes ikke ansættelsesdato (i modsætning til ved periodeskift) — bevaret.
       const next = mt.days.find(d => d > selectedDate && d <= boot.today && normFor(d) > 0 && (map[d] == null || !map[d].entry));
@@ -300,7 +304,7 @@ export function MinTid({ mt, period, boot, setBoot, emp, periods, flash }: Props
         setBulkFrom("");
         setBulkTo("");
       })} /> : <span className="muted">{period.month_name} {period.year} · {fmtDate(period.start_date)} – {fmtDate(period.end_date)}</span>}{proxySelect}{period.locked && <span className="warn">🔒 Låst af økonomi — kan ses, men ikke rettes</span>}{!period.locked && economyApproved && <span className="warn">🔒 {proxyEmp ? proxyEmp.name + " er" : "Du er"} godkendt af økonomi for denne periode — kan ikke rettes</span>}{!period.locked && !economyApproved && leaderApproval && <span className={leaderLocked ? "warn" : "muted small"} title={approvedByText("Godkendt", leaderApproval.name, leaderApproval.at)}>{leaderLocked ? "🔒 Din leder har godkendt perioden — kan ses, men ikke rettes. Kontakt din leder, hvis noget skal ændres" : "✓ Leder-godkendt — medarbejderen kan ikke længere rette, men du kan"}</span>}</div>
-    <PeriodCalendar weeks={mt.weeks} selectedDate={mt.selectedDate} today={boot.today} isOff={isOff} icon={d => dayStatusIcon(d, dayStatus, isOff(d), boot.today, simple)} onSelect={d => d !== mt.selectedDate && guard(() => mt.setSelectedDate(d))} />
+    <PeriodCalendar weeks={mt.weeks} selectedDate={mt.selectedDate} today={boot.today} isOff={isOff} icon={d => dayStatusIcon(d, dayStatus, isOff(d), boot.today, !mustAllocate)} onSelect={d => d !== mt.selectedDate && guard(() => mt.setSelectedDate(d))} />
     {form && formBoot && <DayForm form={form} setForm={setForm} date={selectedDate} boot={formBoot} companyNames={mt.options?.names || {}} normHours={normFor(selectedDate)} totals={totals} simple={simple} oncall={oncall} patch={patch} updateAlloc={updateAlloc} missingTask={missingTask} partialAbsence={partialAbsence} onSaveDefaults={saveDefaults} onAddLine={addLine} onPickType={pickType} locked={locked} />}
     {form && <details className="bulk"><summary>🗓️ Registrér flere dage på én gang</summary><p className="muted small">Udfyld dagen ovenfor (fx Ferie eller Kontor{simple ? "" : " med fordeling"}), vælg et interval — samme indhold gemmes på alle hverdage i intervallet.</p><div className="row"><label>Fra<input type="date" value={bulkFrom || selectedDate} min={period.start_date} max={period.end_date} onChange={e => setBulkFrom(e.target.value)} /></label><label>Til<input type="date" value={bulkTo || selectedDate} min={period.start_date} max={period.end_date} onChange={e => setBulkTo(e.target.value)} /></label><button className="primary" disabled={saving || locked} onClick={saveRange}>{locked ? "🔒 Låst" : saving ? "Gemmer…" : "💾 Gem dagene"}</button></div></details>}
     {form && <div className="savebar"><span className="muted">{WEEKDAYS_LONG[weekdayIdx(selectedDate)]} {fmtDate(selectedDate)}{isWorkDay && (simple ? ` · ${fmtNum(total)} t` : ` · ${fmtNum(allocated)} / ${fmtNum(total)} t fordelt`)}</span><button className="primary" disabled={saving || locked} onClick={saveDay}>{locked ? "🔒 Perioden er låst" : saving ? "Gemmer…" : "💾 Gem dagen"}</button></div>}
