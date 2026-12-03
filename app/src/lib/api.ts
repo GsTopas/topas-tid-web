@@ -4,6 +4,7 @@ import { kontrolSum, type KontrolEntry } from "./saldo";
 import type { NormSplit } from "./norm";
 import { holidayDays } from "./ferie";
 import { isProjectHoursOnly } from "./departments";
+import { tasksForAccess } from "./opgaveart";
 
 // ---------------------------------------------------------------------------
 // Row types (match the selected column lists). Numeric DB columns are typed as
@@ -677,9 +678,10 @@ export const api = {
       q<{ id: number; label: string }>(supabase.from("andet_fravaer_valg").select("id, label").eq("active", true).order("sort")),
     ]);
     const allowed = new Set(access.map((a) => a.company_id));
+    const kindOf = Object.fromEntries(companies.map((c) => [c.id, c.kind]));
     return {
       companies: allowed.size ? companies.filter((c) => allowed.has(c.id)) : companies,
-      task_options: taskTypes.map((tt) => tt.name),
+      task_options: tasksForAccess(taskTypes.map((tt) => tt.name), taskKindMap(taskTypes), access.map((a) => kindOf[a.company_id])),
       company_kinds: Object.fromEntries(companies.map((c) => [c.id, c.kind])),
       task_kinds: taskKindMap(taskTypes),
       period: periods[0] || null,
@@ -727,7 +729,7 @@ export const api = {
     const active = all.filter((c) => c.active).map(({ id, name }) => ({ id, name }));
     return {
       companies: allowed.size ? active.filter((c) => allowed.has(c.id)) : active,
-      task_options: taskTypes.map((tt) => tt.name),
+      task_options: tasksForAccess(taskTypes.map((tt) => tt.name), taskKindMap(taskTypes), access.map((a) => all.find((c) => c.id === a.company_id)?.kind)),
       company_kinds: Object.fromEntries(all.map((c) => [c.id, c.kind])),
       task_kinds: taskKindMap(taskTypes),
       names: Object.fromEntries(all.map((c) => [c.id, c.name])),

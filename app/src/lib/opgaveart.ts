@@ -52,3 +52,23 @@ export function groupTasks(options: string[], taskKinds: Record<string, string>)
 export const OPGAVEART_TESTERS: readonly number[] = [1, 3, 74];
 export const opgaveartEnabled = (employeeId: number | null | undefined): boolean =>
   employeeId != null && OPGAVEART_TESTERS.includes(employeeId);
+
+/**
+ * Opgavetyperne en person kan vælge, ud fra hvilke slags selskaber/projekter de har adgang til (Gorm, 3. dec. 2026):
+ * - kun projekter (fx Peter Knudsen og Mette Lund på Nezasa) → kun projektopgaver og "begge";
+ * - kun selskaber → alt undtagen projektopgaver (en projektopgave kan ikke ligge under et selskab);
+ * - begge slags, eller ingen adgange (= alle) → alle.
+ * `accessKinds` = companies.kind for personens adgange (employee_companies).
+ */
+export function tasksForAccess(options: string[], taskKinds: Record<string, string>, accessKinds: (string | null | undefined)[]): string[] {
+  if (accessKinds.length === 0) {
+    return options;
+  }
+  if (accessKinds.every(k => k === "projekt")) {
+    return options.filter(o => taskKinds[o] === "projekt" || taskKinds[o] === "begge");
+  }
+  if (accessKinds.every(k => k === "selskab")) {
+    return options.filter(o => taskKinds[o] !== "projekt");
+  }
+  return options;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artForCompany, companiesForArt, groupTasks, opgaveartEnabled, tasksForArt } from "./opgaveart";
+import { artForCompany, companiesForArt, groupTasks, opgaveartEnabled, tasksForArt, tasksForAccess } from "./opgaveart";
 
 const companies = [{ id: 1, name: "Topas Travel" }, { id: 2, name: "Projekt GL" }, { id: 3, name: "Hotel Icefiord" }];
 const companyKinds = { 1: "selskab", 2: "projekt", 3: "selskab" };
@@ -35,5 +35,20 @@ describe("opgaveart", () => {
     expect(opgaveartEnabled(1)).toBe(true);
     expect(opgaveartEnabled(2)).toBe(false);
     expect(opgaveartEnabled(null)).toBe(false);
+  });
+});
+
+describe("tasksForAccess", () => {
+  const kinds = { P: "projekt", B: "begge", D: "drift" };
+  const all = ["P", "B", "D", "X"];
+  it("kun projekter: projektopgaver og begge", () => {
+    expect(tasksForAccess(all, kinds, ["projekt"])).toEqual(["P", "B"]);
+  });
+  it("kun selskaber: alt undtagen projektopgaver", () => {
+    expect(tasksForAccess(all, kinds, ["selskab", "selskab"])).toEqual(["B", "D", "X"]);
+  });
+  it("begge slags eller ingen adgange: alle", () => {
+    expect(tasksForAccess(all, kinds, ["projekt", "selskab"])).toEqual(all);
+    expect(tasksForAccess(all, kinds, [])).toEqual(all);
   });
 });
