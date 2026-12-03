@@ -73,6 +73,11 @@ export function AfdelingsOverblik({ emp, flash }: { emp: SessionEmployee | null;
       api.ecoMatrix(period.start_date, period.end_date).then(setMatrix);
     }
   }, [period]);
+  /** Medarbejdere med kun projekttimer (fx Nezasa): en arbejdsdag med timer er ✓, også når den kun er delvist fordelt. */
+  const [projectOnlyIds, setProjectOnlyIds] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    api.projectHoursOnlyIds().then(setProjectOnlyIds).catch(() => {});
+  }, []);
   useEffect(() => {
     api.normSplits().then(x => setSplits(splitsByEmployee(x))).catch(() => {});
   }, []);
@@ -179,8 +184,9 @@ export function AfdelingsOverblik({ emp, flash }: { emp: SessionEmployee | null;
         if (W) {
           if (W.location) {
             const workHours = Number(W.work_hours || 0);
-            // Uden opgavestyring (enkel visning, fx Topas Travel) fordeler ikke timer: en arbejdsdag med timer er udfyldt.
-            if (workHours > 0 && (!hasTaskTracking(I) || Math.abs((allocByKey[`${I.id}|${V}`] || 0) - workHours) <= 0.01)) {
+            // Uden opgavestyring (enkel visning, fx Topas Travel) fordeler ikke timer, og med kun projekttimer fordeles
+            // resten af dagen ikke: en arbejdsdag med timer er udfyldt.
+            if (workHours > 0 && (!hasTaskTracking(I) || projectOnlyIds.has(I.id) || Math.abs((allocByKey[`${I.id}|${V}`] || 0) - workHours) <= 0.01)) {
               return {
                 c: "✓",
                 cls: "m-ok"
@@ -242,7 +248,7 @@ export function AfdelingsOverblik({ emp, flash }: { emp: SessionEmployee | null;
       dates,
       rows
     };
-  }, [period, matrix, splits]);
+  }, [period, matrix, splits, projectOnlyIds]);
   if (!table) {
     return <p className="muted">Henter…</p>;
   }

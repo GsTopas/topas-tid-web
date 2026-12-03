@@ -27,3 +27,11 @@ export const hasTaskTracking = (emp: { task_tracking?: boolean | null; departmen
 export const ONCALL_DEPARTMENTS = ["Topas Travel"];
 
 export const hasOncall = (department: string | null | undefined): boolean => ONCALL_DEPARTMENTS.includes(department || "");
+
+/**
+ * Kun projekttimer: en medarbejder med opgavestyring, der kun har adgang til projekter (ingen selskaber), fx
+ * Peter Knudsen på Nezasa (Gorm, 3. dec. 2026). Projekttimerne skrives for at se det interne timeforbrug; resten
+ * af dagen fordeles ikke. Derfor er en arbejdsdag med timer udfyldt (🟢 / ✓), også når den kun er delvist fordelt.
+ * `kinds` = `companies.kind` for hver af personens adgange (`employee_companies`); ingen adgange = alle = nej.
+ */
+export const isProjectHoursOnly = (kinds: (string | null | undefined)[]): boolean => kinds.length > 0 && kinds.every((k) => k === "projekt");

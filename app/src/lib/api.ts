@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { kontrolSum, type KontrolEntry } from "./saldo";
 import type { NormSplit } from "./norm";
 import { holidayDays } from "./ferie";
+import { isProjectHoursOnly } from "./departments";
 
 // ---------------------------------------------------------------------------
 // Row types (match the selected column lists). Numeric DB columns are typed as
@@ -693,6 +694,21 @@ export const api = {
   /** Valgmuligheder i Timefordeling for den, der registreres for (ved "Registrerer for": personens
    *  egne selskaber/projekter og afdelingens opgavetyper, ikke lederens). `names` har alle
    *  selskaber/projekter, også inaktive, så en gemt linje altid kan vises med sit navn. */
+  /** Id'er på de medarbejdere (som man må se adgange for), der kun skriver projekttimer: kun adgang til projekter
+   *  (`isProjectHoursOnly`). Deres arbejdsdage med timer er udfyldte, også når de kun er delvist fordelt. */
+  async projectHoursOnlyIds(): Promise<Set<number>> {
+    const [access, companies] = await Promise.all([
+      q<{ employee_id: number; company_id: number }>(supabase.from("employee_companies").select("employee_id, company_id")),
+      q<{ id: number; kind: string }>(supabase.from("companies").select("id, kind")),
+    ]);
+    const kindOf = new Map(companies.map((c) => [c.id, c.kind]));
+    const byEmp = new Map<number, string[]>();
+    for (const a of access) {
+      byEmp.set(a.employee_id, [...(byEmp.get(a.employee_id) || []), kindOf.get(a.company_id) || ""]);
+    }
+    return new Set([...byEmp].filter(([, kinds]) => isProjectHoursOnly(kinds)).map(([id]) => id));
+  },
+
   async formOptions(employeeId: number, department: string | null): Promise<FormOptions> {
     const [all, access, taskTypes] = await Promise.all([
       q<CompanyBasic & { active: boolean; kind: string }>(supabase.from("companies").select("id, name, active, kind").order("sort").order("name")),
