@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Boot, type FormOptions, type NormDay, type Period } from "../../lib/api";
 import { addDays, fmtNum, weekdayIdx } from "../../lib/format";
-import { dayNorm, type NormSplit } from "../../lib/norm";
+import { dayNorm, zeroDayLabel, type NormSplit } from "../../lib/norm";
 import { fromDbAbsenceType, fromDbPartialAbsence } from "./constants";
 import { dayDefaults } from "./normweek";
 import { inferLunchMin, workHours } from "./time";
@@ -189,7 +189,7 @@ export function useMinTid(boot: Boot | null) {
           lunch = inferLunchMin(timeIn, timeOut, Number(entry.work_hours), partialAbs);
         }
         const loaded: DayFormState = {
-          day_type: entry ? entry.location || fromDbAbsenceType(entry.absence_type, entry.absence_code, entry.absence_choice) || "Ingen" : normDay?.day_off ? "Ingen" : norm > 0 || normDay ? "Kontor" : "Ingen",
+          day_type: entry ? entry.location || fromDbAbsenceType(entry.absence_type, entry.absence_code, entry.absence_choice) || "Ingen" : normDay?.day_off || zeroDayLabel(selectedDate) ? "Ingen" : norm > 0 || normDay ? "Kontor" : "Ingen",
           extra_abs: entry != null && entry.location && entry != null && entry.absence_type ? fromDbPartialAbsence(entry.absence_type, entry.absence_code, entry.absence_choice) : "",
           absence_choice: entry?.absence_choice || "",
           location_note: entry?.location_note || "",

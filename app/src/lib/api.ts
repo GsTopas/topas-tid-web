@@ -1,7 +1,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { kontrolSum, type KontrolEntry } from "./saldo";
-import type { NormSplit } from "./norm";
+import { setZeroDays, type NormSplit, type ZeroDay } from "./norm";
 import { holidayDays } from "./ferie";
 import { isProjectHoursOnly } from "./departments";
 import { tasksForAccess } from "./opgaveart";
@@ -655,7 +655,7 @@ export const api = {
       throw new Error("Ikke logget ind");
     }
     const today = todayIso();
-    const [companies, access, taskTypes, periods, defaults, andet] = await Promise.all([
+    const [companies, access, taskTypes, periods, defaults, andet, zero] = await Promise.all([
       q<CompanyBasic & { kind: string }>(supabase.from("companies").select("id, name, kind").eq("active", true).order("sort").order("name")),
       q<AccessRow>(supabase.from("employee_companies").select("company_id").eq("employee_id", me.id)),
       q<{ name: string; task_kind: string | null }>(
@@ -676,7 +676,10 @@ export const api = {
       ),
       q<DefaultAllocation>(supabase.from("default_allocations").select("company_id, share").eq("employee_id", me.id)),
       q<{ id: number; label: string }>(supabase.from("andet_fravaer_valg").select("id, label").eq("active", true).order("sort")),
+      // Nuldage (normtid 0 for alle). Uden tabellen gælder normen som før.
+      q<ZeroDay>(supabase.from("zero_days").select("day, label").order("day")).catch(() => [] as ZeroDay[]),
     ]);
+    setZeroDays(zero);
     const allowed = new Set(access.map((a) => a.company_id));
     const kindOf = Object.fromEntries(companies.map((c) => [c.id, c.kind]));
     return {
@@ -1629,6 +1632,33 @@ export const api = {
     if (error) {
       raise(error);
     }
+  },
+
+  /** Nuldage (zero_days): datoer med normtid 0 for alle. */
+  async zeroDays(): Promise<ZeroDay[]> {
+    return q<ZeroDay>(supabase.from("zero_days").select("day, label").order("day"));
+  },
+
+  /** Opretter eller omdøber en nuldag. Kun admin (RLS). Opdaterer også normberegningen i appen. */
+  async saveZeroDay(day: string, label: string): Promise<void> {
+    const me = await currentEmployee();
+    const { error } = await supabase.from("zero_days").upsert({ day, label, created_by: me?.id ?? null });
+    if (error) {
+      raise(error);
+    }
+    setZeroDays(await api.zeroDays());
+  },
+
+  /** Sletter en nuldag. Kun admin (RLS). */
+  async deleteZeroDay(day: string): Promise<void> {
+    const { data, error } = await supabase.from("zero_days").delete().eq("day", day).select("day");
+    if (error) {
+      raise(error);
+    }
+    if (!data?.length) {
+      throw new Error("Nuldagen blev ikke slettet (kun admin kan slette)");
+    }
+    setZeroDays(await api.zeroDays());
   },
 
   /** Tilskrevne timer (hour_credits) for en medarbejder, eller alle man må se; evt. kun én lønperiode. */

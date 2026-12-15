@@ -49,13 +49,32 @@ export const activeSplit = (contract: Norm, splits: NormSplit[] | null | undefin
 };
 
 /**
- * Dagens normtimer: normugens dagsfordeling når den gælder (samme ugesum som kontrakten på
+ * Dagens normtimer: 0 på en nuldag (zero_days); ellers normugens dagsfordeling når den gælder (samme ugesum som kontrakten på
  * datoen), ellers kontraktens normtid på datoen (norm_contract, ellers employees.weekly_norm).
  */
 export const dayNorm = (contract: Norm, splits: NormSplit[] | null | undefined, date: string): number => {
+  if (zeroDays.has(date)) {
+    return 0;
+  }
   const split = activeSplit(contract, splits, date);
   return Number((split ? split.weekly_norm : contractAt(contract, splits, date))?.[weekdayIdx(date)] || 0);
 };
+
+/** En nuldag: normtiden er 0 for alle (helligdag, firmabetalt fridag). */
+export interface ZeroDay {
+  day: string;
+  label: string;
+}
+
+/** Nuldage (zero_days), indlæst ved opstart (api.bootstrap), så alle dayNorm-kald kender dem. */
+let zeroDays = new Map<string, string>();
+
+export const setZeroDays = (list: ZeroDay[]): void => {
+  zeroDays = new Map(list.map((z) => [z.day, z.label]));
+};
+
+/** Nuldagens navn (fx "Juledag (helligdag)"), eller null hvis datoen ikke er en nuldag. */
+export const zeroDayLabel = (date: string): string | null => zeroDays.get(date) ?? null;
 
 /** Fordelinger grupperet pr. medarbejder. */
 export const splitsByEmployee = (splits: NormSplit[]): Record<number, NormSplit[]> => {
