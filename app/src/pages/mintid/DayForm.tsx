@@ -3,6 +3,7 @@ import type { Boot } from "../../lib/api";
 import { fmtDate, fmtNum, parseNum, weekdayIdx } from "../../lib/format";
 import { ADMIN_ONLY_TYPES, DAY_TYPES, FIRM_PAID_FREE_TEXT, FLEXFRI, LOCATION_NOTE_TYPES, LUNCH_OPTIONS, PARTIAL_ABSENCE_TYPES, WEEKDAYS_LONG } from "./constants";
 import { HALF_HOLIDAY } from "../../lib/ferie";
+import { zeroDayLabel } from "../../lib/norm";
 import { workHours } from "./time";
 import { OPGAVEARTER, artForCompany, companiesForArt, groupTasks, opgaveartLabel, tasksForArt, opgaveartEnabled, type Opgaveart } from "../../lib/opgaveart";
 import { TimePicker } from "./TimePicker";
@@ -72,7 +73,7 @@ export function DayForm({ form, setForm, date, boot, normHours, totals, simple =
     ...(art === "drift" && boot.task_kinds[line.task_type] === "projekt" ? { task_type: "" } : {})
   });
   const allowed = (t: string) => isAdmin || !ADMIN_ONLY_TYPES.includes(t) || form.day_type === t || form.extra_abs === t;
-  return <section className="dayform"><h2>{WEEKDAYS_LONG[weekdayIdx(date)]} {fmtDate(date)}</h2>{normHours > 0 && <span className="muted">Normal arbejdstid: {fmtNum(normHours)} timer</span>}<fieldset className="lockable" disabled={locked}><div className="types">{DAY_TYPES.filter(([type]) => allowed(type)).map(([type, icon]) => <button className={"type" + (form.day_type === type ? " sel" : "")} onClick={() => onPickType(type)} key={type}><span>{icon}</span> {type}</button>)}</div>{LOCATION_NOTE_TYPES.includes(form.day_type) && <input className="wide" placeholder={form.day_type === "Rejsedag" ? "Hvor? (fx Vietnam)" : "Hvor? (fx hjemmefra)"} value={form.location_note} onChange={e => patch({
+  return <section className="dayform"><h2>{WEEKDAYS_LONG[weekdayIdx(date)]} {fmtDate(date)}</h2>{normHours > 0 && <span className="muted">Normal arbejdstid: {fmtNum(normHours)} timer</span>}{zeroDayLabel(date) && <span className="muted">📅 Nuldag: {zeroDayLabel(date)}. Ingen normtid i dag.</span>}<fieldset className="lockable" disabled={locked}><div className="types">{DAY_TYPES.filter(([type]) => allowed(type)).map(([type, icon]) => <button className={"type" + (form.day_type === type ? " sel" : "")} onClick={() => onPickType(type)} key={type}><span>{icon}</span> {type}</button>)}</div>{LOCATION_NOTE_TYPES.includes(form.day_type) && <input className="wide" placeholder={form.day_type === "Rejsedag" ? "Hvor? (fx Vietnam)" : "Hvor? (fx hjemmefra)"} value={form.location_note} onChange={e => patch({
       location_note: e.target.value
     })} />}{isAbsenceDay && <div className="row">{form.day_type === FLEXFRI ? <label>Timer<input className="hours" value={fmtNum(normHours)} disabled={true} title="En hel flexfri-dag er altid dagens normtid. Delvis flexfri: vælg arbejdsdag og brug &quot;Fravær/ferie samme dag?&quot;" /></label> : <label>Fraværstimer<input className="hours" inputMode="decimal" value={form.absence_hours} onChange={e => patch({
           absence_hours: e.target.value

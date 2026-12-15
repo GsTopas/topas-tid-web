@@ -39,3 +39,16 @@ describe("dayNorm", () => {
     expect(dayNorm(nov.weekly_norm, [old, nov, split], "2026-10-26")).toBe(6.5); // mandag i november: ny normtid (32 t)
   });
 });
+
+describe("nuldage", () => {
+  it("giver normtid 0 på en nuldag, også med normugens fordeling", async () => {
+    const { setZeroDays, zeroDayLabel } = await import("./norm");
+    setZeroDays([{ day: "2026-12-24", label: "Juleaftensdag" }]);
+    expect(dayNorm([7.5, 7.5, 7.5, 7.5, 7, 0, 0], [], "2026-12-24")).toBe(0); // torsdag
+    expect(dayNorm([7.5, 7.5, 7.5, 7.5, 7, 0, 0], [fourDays], "2026-12-24")).toBe(0);
+    expect(dayNorm([7.5, 7.5, 7.5, 7.5, 7, 0, 0], [], "2026-12-23")).toBe(7.5);
+    expect(zeroDayLabel("2026-12-24")).toBe("Juleaftensdag");
+    expect(zeroDayLabel("2026-12-23")).toBeNull();
+    setZeroDays([]);
+  });
+});
